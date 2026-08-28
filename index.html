@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>定位精英图纸生成器</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --panel:#ffffff; --line:#e3e6ea; --text:#1c1e21; --sub:#6b7280;
+    --accent:#1E88E5; --danger:#F01414; --orange:#FFA000;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:"PingFang SC","Helvetica Neue",Arial,sans-serif; background:var(--bg); color:var(--text); height:100vh; display:flex; flex-direction:column;}
+  header{padding:14px 22px; background:var(--panel); border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:12px;}
+  header h1{font-size:17px; font-weight:600;}
+  header span{font-size:12px; color:var(--sub);}
+  main{flex:1; display:flex; min-height:0;}
+  aside{width:280px; background:var(--panel); border-right:1px solid var(--line); padding:18px; overflow-y:auto; flex-shrink:0;}
+  .group{margin-bottom:18px;}
+  .group h3{font-size:12px; color:var(--sub); font-weight:600; letter-spacing:.05em; margin-bottom:8px; text-transform:uppercase;}
+  .row{display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; gap:8px;}
+  .row label{font-size:13px;}
+  input[type=number]{width:74px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; font-size:13px; text-align:right;}
+  input[type=number]:focus{outline:2px solid var(--accent); border-color:transparent;}
+  input[type=text]{flex:1; padding:5px 8px; border:1px solid var(--line); border-radius:6px; font-size:13px; min-width:0;}
+  input[type=text]:focus{outline:2px solid var(--accent); border-color:transparent;}
+  input[type=file]{font-size:11px; max-width:158px;}
+  .sw{display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; border:1px solid rgba(0,0,0,.15);}
+  .btn{width:100%; padding:10px; border:none; border-radius:8px; font-size:14px; font-weight:600; cursor:pointer; margin-bottom:8px;}
+  .btn.primary{background:var(--accent); color:#fff;}
+  .btn.primary:hover{background:#1976D2;}
+  .btn.ghost{background:#eef2f7; color:var(--text);}
+  .btn.ghost:hover{background:#e2e8f0;}
+  .btn.export{background:#111; color:#fff;}
+  .btn.export:hover{background:#333;}
+  .tip{font-size:11px; color:var(--sub); line-height:1.6; margin-top:6px;}
+  #stage{flex:1; overflow:auto; padding:24px; display:flex; flex-direction:column; align-items:center; gap:10px;}
+  #wrap{box-shadow:0 4px 24px rgba(0,0,0,.18); cursor:pointer; line-height:0;}
+  canvas{display:block; background:#fff; touch-action:none; user-select:none;}
+  #hint{font-size:12px; color:var(--sub);}
+  #status{font-size:12px; color:var(--accent); min-height:16px;}
+</style>
+</head>
+<body>
+<header>
+  <h1>定位精英图纸生成器</h1>
+  <span>画布 19193 × 4724 ｜ 启动区白块 + 右侧黑线 66×4724 ｜ 中区 11347×4724（LOGO+文字）｜ 右侧随机棋盘格</span>
+</header>
+<main>
+  <aside>
+    <div class="group">
+      <h3>棋盘格设置</h3>
+      <div class="row"><label>横列（行数）</label><input type="number" id="rows" min="1" max="6" step="1" value="4"></div>
+      <div class="row"><label>纵列（列数）</label><input type="number" id="cols" min="1" max="12" step="1" value="6"></div>
+    </div>
+    <div class="group">
+      <h3>随机权重</h3>
+      <div class="row"><label><span class="sw" style="background:#1E88E5"></span>蓝色 50 分</label><input type="number" id="wB" min="0" max="20" value="1"></div>
+      <div class="row"><label><span class="sw" style="background:#FFA000"></span>橙色 20 分</label><input type="number" id="wO" min="0" max="20" value="2"></div>
+      <div class="row"><label><span class="sw" style="background:#F01414"></span>红色 10 分</label><input type="number" id="wR" min="0" max="20" value="3"></div>
+      <div class="row"><label><span class="sw" style="background:#fff"></span>空白格</label><input type="number" id="wE" min="0" max="20" value="0"></div>
+      <div class="tip">权重为 0 表示不出现该颜色；权重比例决定随机出现的概率。</div>
+    </div>
+    <div class="group">
+      <h3>样式</h3>
+      <div class="row"><label>格线宽度 (px)</label><input type="number" id="gridLine" min="8" max="120" step="2" value="40"></div>
+      <div class="row"><label>分数字号 (px)</label><input type="number" id="fontSize" min="100" max="900" step="10" value="342"></div>
+    </div>
+    <div class="group">
+      <h3>中央区域</h3>
+      <div class="row"><label>文字</label><input type="text" id="midText" placeholder="可留空"></div>
+      <div class="row"><label>文字字号 (px)</label><input type="number" id="midFontSize" min="100" max="1200" step="10" value="400"></div>
+      <div class="row"><label>LOGO 宽度 (px)</label><input type="number" id="logoW" min="500" max="9000" step="50" value="3800"></div>
+      <div class="row"><label>上传 LOGO</label><input type="file" id="logoFile" accept="image/*"></div>
+      <button class="btn ghost" id="btnLogoReset" style="padding:6px; font-size:12px; margin-bottom:0;">恢复默认 LOGO</button>
+      <div class="tip">默认加载「定位精英-01-任务LOGO.png」；LOGO 与文字在中央白区垂直居中排布，文字显示在 LOGO 下方。</div>
+    </div>
+    <button class="btn primary" id="btnGen">🎲 随机重新生成</button>
+    <button class="btn ghost" id="btnReset">清空为全空白</button>
+    <button class="btn export" id="btnExport">导出 JPG（19193×4724）</button>
+    <div id="status"></div>
+    <div class="tip">提示：拖拽任意格子到另一格可交换位置；单击格子循环切换 蓝50 → 橙20 → 红10 → 空白。调整满意后再导出。导出文件名：RoboRAVE定位精英图纸_195x48cm.jpg</div>
+  </aside>
+  <section id="stage">
+    <div id="wrap"><canvas id="preview"></canvas></div>
+    <div id="hint">拖拽格子可交换位置，单击可换色；预览为缩放显示，导出始终为 19193×4724 全尺寸 JPG</div>
+  </section>
+</main>
+
+<script>
+// ===== 固定版式常量（全尺寸像素） =====
+const CW = 19193, CH = 4724;
+const START_W = 2362;          // 单个启动区宽
+const LINE_W = 66;             // 启动区黑线宽
+const MID_W = 11347;           // 中间白区宽
+const GRID_X = START_W + LINE_W + MID_W;   // 13775 右侧网格起点
+const GRID_W = CW - GRID_X;                // 5418
+
+const CELL = {
+  B: { score: 50, color: '#1E88E5', label: '蓝50' },
+  O: { score: 20, color: '#FFA000', label: '橙20' },
+  R: { score: 10, color: '#F01414', label: '红10' },
+  E: { score: null, color: '#FFFFFF', label: '空白' }
+};
+const CYCLE = ['B','O','R','E'];
+
+let rows = 4, cols = 6;
+let grid = [];   // grid[j][i] -> 'B'|'O'|'R'|'E'
+
+// ===== 随机数 =====
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+function weightedPick(rng, weights){
+  const keys = Object.keys(weights).filter(k=>weights[k]>0);
+  const total = keys.reduce((s,k)=>s+weights[k],0);
+  if(total<=0) return 'E';
+  let r = rng()*total;
+  for(const k of keys){ r-=weights[k]; if(r<=0) return k; }
+  return keys[keys.length-1];
+}
+
+function readControls(){
+  const clamp=(v,lo,hi,d)=>{ v=parseInt(v,10); if(isNaN(v)) return d; return Math.max(lo,Math.min(hi,v)); };
+  rows = clamp(document.getElementById('rows').value,1,6,4);
+  cols = clamp(document.getElementById('cols').value,1,12,6);
+  document.getElementById('rows').value = rows;
+  document.getElementById('cols').value = cols;
+  return {
+    B: clamp(document.getElementById('wB').value,0,20,1),
+    O: clamp(document.getElementById('wO').value,0,20,2),
+    R: clamp(document.getElementById('wR').value,0,20,3),
+    E: clamp(document.getElementById('wE').value,0,20,0)
+  };
+}
+
+function randomGenerate(){
+  const w = readControls();
+  const rng = mulberry32((Math.random()*2**31)|0);
+  grid = [];
+  for(let j=0;j<rows;j++){
+    const row=[];
+    for(let i=0;i<cols;i++) row.push(weightedPick(rng,w));
+    grid.push(row);
+  }
+}
+
+function clearGrid(){
+  readControls();
+  grid = Array.from({length:rows},()=>Array.from({length:cols},()=>'E'));
+}
+
+// ===== 绘制（s = 缩放系数，导出时 s=1） =====
+function draw(ctx, s, glwPx, fontPx){
+  // 背景
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0,0,CW*s,CH*s);
+
+  // ---- 左侧启动区：仅保留右侧竖线（66×4724）+ 文字 ----
+  ctx.fillStyle = '#000';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillRect(START_W*s,0,LINE_W*s,CH*s);
+  const cx = (START_W/2)*s;
+  ctx.font = `600 ${240*s}px "PingFang SC","Helvetica Neue",Arial,sans-serif`;
+  ctx.fillText('启动区', cx, (CH*0.25)*s + 20*s);
+  ctx.font = `400 ${130*s}px Arial,sans-serif`;
+  ctx.fillText('Starting Area', cx, (CH*0.75)*s);
+
+  // ---- 中央白区：LOGO + 文字（垂直居中排布） ----
+  const midCx = (START_W + LINE_W + MID_W/2)*s;
+  const midText = (document.getElementById('midText').value || '').trim();
+  const midFont = parseInt(document.getElementById('midFontSize').value,10)||400;
+  let lw = parseInt(document.getElementById('logoW').value,10)||3800;
+  let lh = 0;
+  if(logoImg && logoImg.naturalWidth){
+    const ratio = logoImg.naturalHeight/logoImg.naturalWidth;
+    lh = lw*ratio;
+    if(lh > CH*0.9){ lh = CH*0.9; lw = lh/ratio; }   // 防止超出画布
+  }
+  const gap = (lh && midText) ? midFont*0.55 : 0;
+  const textH = midText ? midFont*1.15 : 0;
+  const totalH = lh + gap + textH;
+  let top = (CH - totalH)/2;
+  if(lh){
+    ctx.drawImage(logoImg, midCx - lw*s/2, top*s, lw*s, lh*s);
+    top += lh + gap;
+  }
+  if(midText){
+    ctx.fillStyle = '#000';
+    ctx.font = `600 ${midFont*s}px "PingFang SC","Helvetica Neue",Arial,sans-serif`;
+    ctx.fillText(midText, midCx, (top + textH/2)*s);
+  }
+
+  // ---- 右侧随机棋盘格 ----
+  const cellW = GRID_W/cols, cellH = CH/rows;
+  const glw = glwPx*s;
+  // 先铺黑底作为格线
+  ctx.fillStyle = '#000';
+  ctx.fillRect(GRID_X*s,0,GRID_W*s,CH*s);
+  // 每个格子填色（内缩半个格线宽）
+  ctx.font = `400 ${fontPx*s}px Arial,sans-serif`;
+  for(let j=0;j<rows;j++){
+    for(let i=0;i<cols;i++){
+      const t = CELL[grid[j][i]];
+      const x = GRID_X*s + i*cellW*s + glw/2;
+      const y = j*cellH*s + glw/2;
+      const w = cellW*s - glw, h = cellH*s - glw;
+      ctx.fillStyle = t.color;
+      ctx.fillRect(x,y,w,h);
+      if(t.score !== null){
+        ctx.fillStyle = '#000';
+        ctx.fillText(String(t.score), x+w/2, y+h/2 + fontPx*0.06*s);
+      }
+    }
+  }
+}
+
+// ===== 预览 =====
+const preview = document.getElementById('preview');
+const PREVIEW_W = 1180;
+const scale = PREVIEW_W / CW;
+
+function renderPreview(){
+  const dpr = window.devicePixelRatio || 1;
+  const w = PREVIEW_W, h = Math.round(CH*scale);
+  preview.width = w*dpr; preview.height = h*dpr;
+  preview.style.width = w+'px'; preview.style.height = h+'px';
+  const ctx = preview.getContext('2d');
+  ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);
+  const glw = parseInt(document.getElementById('gridLine').value,10)||40;
+  const fs  = parseInt(document.getElementById('fontSize').value,10)||342;
+  draw(ctx, 1, glw, fs);
+  // draw 内部以全尺寸坐标绘制，这里通过 setTransform 缩放
+
+  // 拖拽视觉反馈
+  if(drag){
+    const cellW = GRID_W/cols, cellH = CH/rows;
+    // 高亮源格子
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = Math.max(8, glw*0.6);
+    ctx.setLineDash([60,40]);
+    ctx.strokeRect(GRID_X + drag.i*cellW, drag.j*cellH, cellW, cellH);
+    ctx.setLineDash([]);
+    // 跟随光标的浮动格子
+    const t = CELL[drag.type];
+    const sz = Math.min(cellW,cellH)*0.72;
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = t.color;
+    ctx.fillRect(drag.x - sz/2, drag.y - sz/2, sz, sz);
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(drag.x - sz/2, drag.y - sz/2, sz, sz);
+    if(t.score !== null){
+      ctx.fillStyle = '#000';
+      ctx.font = `400 ${fs*0.5}px Arial,sans-serif`;
+      ctx.fillText(String(t.score), drag.x, drag.y + fs*0.03);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ===== 拖拽 / 点击调整格子 =====
+let drag = null; // {i,j,type,x,y,moved,sx,sy}
+
+function cellAt(x,y){
+  if(x < GRID_X) return null;
+  const cellW = GRID_W/cols, cellH = CH/rows;
+  const i = Math.floor((x-GRID_X)/cellW), j = Math.floor(y/cellH);
+  if(i<0||i>=cols||j<0||j>=rows) return null;
+  return {i,j};
+}
+
+preview.addEventListener('pointerdown', e=>{
+  const rect = preview.getBoundingClientRect();
+  const x = (e.clientX-rect.left)/rect.width*CW;
+  const y = (e.clientY-rect.top)/rect.height*CH;
+  const c = cellAt(x,y);
+  if(!c) return;
+  drag = {...c, type: grid[c.j][c.i], x, y, moved:false, sx:e.clientX, sy:e.clientY};
+  preview.setPointerCapture(e.pointerId);
+  renderPreview();
+});
+
+preview.addEventListener('pointermove', e=>{
+  if(!drag) return;
+  if(Math.abs(e.clientX-drag.sx)>4 || Math.abs(e.clientY-drag.sy)>4) drag.moved = true;
+  const rect = preview.getBoundingClientRect();
+  drag.x = (e.clientX-rect.left)/rect.width*CW;
+  drag.y = (e.clientY-rect.top)/rect.height*CH;
+  renderPreview();
+});
+
+preview.addEventListener('pointerup', e=>{
+  if(!drag) return;
+  const rect = preview.getBoundingClientRect();
+  const x = (e.clientX-rect.left)/rect.width*CW;
+  const y = (e.clientY-rect.top)/rect.height*CH;
+  const t = cellAt(x,y);
+  if(drag.moved){
+    // 拖拽：与目标格子交换位置
+    if(t && !(t.i===drag.i && t.j===drag.j)){
+      const tmp = grid[drag.j][drag.i];
+      grid[drag.j][drag.i] = grid[t.j][t.i];
+      grid[t.j][t.i] = tmp;
+    }
+  } else if(t && t.i===drag.i && t.j===drag.j){
+    // 单击：循环切换颜色
+    const cur = CYCLE.indexOf(grid[t.j][t.i]);
+    grid[t.j][t.i] = CYCLE[(cur+1)%CYCLE.length];
+  }
+  drag = null;
+  renderPreview();
+});
+
+preview.addEventListener('pointercancel', ()=>{ drag = null; renderPreview(); });
+
+// ===== 导出 JPG =====
+document.getElementById('btnExport').addEventListener('click', ()=>{
+  const status = document.getElementById('status');
+  const glw = parseInt(document.getElementById('gridLine').value,10)||40;
+  const fs  = parseInt(document.getElementById('fontSize').value,10)||342;
+  status.textContent = '正在生成 19193×4724 全尺寸 JPG，请稍候…';
+  setTimeout(()=>{
+    try{
+      const c = document.createElement('canvas');
+      c.width = CW; c.height = CH;
+      draw(c.getContext('2d'), 1, glw, fs);
+      c.toBlob(blob=>{
+        if(!blob){ status.textContent = '导出失败：画布尺寸超出浏览器限制，请改用 Chrome。'; return; }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'RoboRAVE定位精英图纸_195x48cm.jpg';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+        status.textContent = '✅ 已导出：RoboRAVE定位精英图纸_195x48cm.jpg';
+      }, 'image/jpeg', 0.92);
+    }catch(err){
+      status.textContent = '导出失败：' + err.message;
+    }
+  }, 30);
+});
+
+// ===== 中央 LOGO =====
+const defaultLogo = new Image();
+defaultLogo.onload = ()=> renderPreview();
+defaultLogo.src = 'assets/logo-default.png';
+let logoImg = defaultLogo;
+
+document.getElementById('logoFile').addEventListener('change', e=>{
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  const rd = new FileReader();
+  rd.onload = ev=>{
+    const img = new Image();
+    img.onload = ()=>{ logoImg = img; renderPreview(); };
+    img.src = ev.target.result;
+  };
+  rd.readAsDataURL(f);
+});
+
+document.getElementById('btnLogoReset').addEventListener('click', ()=>{
+  logoImg = defaultLogo;
+  document.getElementById('logoFile').value = '';
+  renderPreview();
+});
+
+['midText','midFontSize','logoW'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', renderPreview);
+});
+
+// ===== 控件事件 =====
+document.getElementById('btnGen').addEventListener('click', ()=>{ randomGenerate(); renderPreview(); });
+document.getElementById('btnReset').addEventListener('click', ()=>{ clearGrid(); renderPreview(); });
+['rows','cols','gridLine','fontSize'].forEach(id=>{
+  document.getElementById(id).addEventListener('change', ()=>{
+    readControls();
+    // 尺寸变化时保留已有随机内容：重建网格，尽量保留旧值
+    const old = grid;
+    grid = Array.from({length:rows},(_,j)=>Array.from({length:cols},(_,i)=>
+      (old[j]&&old[j][i]) ? old[j][i] : 'E'));
+    renderPreview();
+  });
+});
+
+// 初始化
+randomGenerate();
+renderPreview();
+</script>
+</body>
+</html>

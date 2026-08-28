@@ -208,7 +208,7 @@ function draw(ctx, s, glwPx, fontPx){
       ctx.fillStyle = t.color;
       ctx.fillRect(x,y,w,h);
       if(t.score !== null){
-        ctx.fillStyle = '#000';
+        ctx.fillStyle = '#FFFFFF';
         ctx.fillText(String(t.score), x+w/2, y+h/2 + fontPx*0.06*s);
       }
     }
@@ -251,7 +251,7 @@ function renderPreview(){
     ctx.lineWidth = 8;
     ctx.strokeRect(drag.x - sz/2, drag.y - sz/2, sz, sz);
     if(t.score !== null){
-      ctx.fillStyle = '#000';
+      ctx.fillStyle = '#FFFFFF';
       ctx.font = `400 ${fs*0.5}px Arial,sans-serif`;
       ctx.fillText(String(t.score), drag.x, drag.y + fs*0.03);
     }
